@@ -11,12 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: unzip effectcraft-web-plugins.zip -d site
+      - uses: actions/checkout@v4
+        with:
+          repository: storytold/effectcraft
+          path: src
+      - run: |
+          cd src
+          rustup target add wasm32-unknown-unknown
+          V=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | tail -1 | cut -d'"' -f2)
+          cargo install wasm-bindgen-cli --version $V --locked
+          cargo xtask web
+          cd ..
+          unzip effectcraft-web-plugins.zip -d old
+          cp old/keyboard.js old/keyboard.css old/plugins.js src/target/web/dist/
+          cd src/target/web/dist
+          sed -i 's#</body>#<link rel="stylesheet" href="keyboard.css"><script src="keyboard.js"></script><script src="plugins.js"></script></body>#' index.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
-      - id: pages
-        uses: actions/deploy-pages@v4
+          path: src/target/web/dist
+      - uses: actions/deploy-pages@v4
